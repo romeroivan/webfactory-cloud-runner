@@ -52,6 +52,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
-          GITHUB_REPOSITORY: romeroivan/webfactory-private
+          WEBFACTORY_PRIVATE_REPOSITORY: romeroivan/webfactory-private
           WEBFACTORY_STATE_RELEASE_TAG: webfactory-state-bootstrap-20261221
         run: python cloud_cycle_runner.py --run
