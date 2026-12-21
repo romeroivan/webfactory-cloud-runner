@@ -11,5 +11,6 @@ Required Actions secrets (configured by the repository owner):
 
 - `WEBFACTORY_PRIVATE_REPO_TOKEN`: fine-grained token scoped only to `romeroivan/webfactory-private`, with Contents read/write.
 - `CLOUDFLARE_API_TOKEN`: account-scoped Cloudflare token with D1 Edit and Pages Edit permissions.
+- `WEBFACTORY_ADSTERRA_API_TOKEN` (optional until the owner adds it): Adsterra Publisher API read-only token. It is used only for GET reporting and per-site attribution through `placement_sub_id`; without it, the factory records that reporting is awaiting credentials and continues production.
 
 The workflow intentionally has no pull-request trigger. Do not add one: the job receives credentials that can access the private factory.
