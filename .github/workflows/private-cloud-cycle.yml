@@ -1,0 +1,64 @@
+name: Web Factory private cloud cycle
+
+on:
+  schedule:
+    - cron: "0 */8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webfactory-private-cloud-cycle
+  cancel-in-progress: false
+
+jobs:
+  production-cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout public runner
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout private factory source
+        uses: actions/checkout@v4
+        with:
+          repository: romeroivan/webfactory-private
+          token: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
+          path: private-factory
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Cloudflare Wrangler
+        run: npm install --global wrangler@4.176.0
+
+      - name: Validate required credentials
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$PRIVATE_REPO_TOKEN"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          echo "Required secrets are configured."
+
+      - name: Restore private state, run factory cycle, and persist state
+        working-directory: private-factory
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
+          GITHUB_REPOSITORY: romeroivan/webfactory-private
+          WEBFACTORY_STATE_RELEASE_TAG: webfactory-state-bootstrap-20261221
+        run: python cloud_cycle_runner.py --run
