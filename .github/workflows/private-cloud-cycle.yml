@@ -21,7 +21,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - name: Checkout private factory source
         uses: actions/checkout@v4
         with:
@@ -30,21 +29,16 @@ jobs:
           path: private-factory
           persist-credentials: false
           fetch-depth: 1
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: false
-
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-
       - name: Install Cloudflare Wrangler
         run: npm install --global wrangler@4.176.0
-
       - name: Validate required credentials
         env:
           PRIVATE_REPO_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
@@ -53,7 +47,6 @@ jobs:
           test -n "$PRIVATE_REPO_TOKEN"
           test -n "$CLOUDFLARE_API_TOKEN"
           echo "Required secrets are configured."
-
       - name: Restore private state, run factory cycle, and persist state
         working-directory: private-factory
         env:
