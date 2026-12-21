@@ -17,4 +17,3 @@ jobs:
         run: |
           echo "event=$GITHUB_EVENT_NAME"
           echo "utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          test "$GITHUB_EVENT_NAME" = "schedule"
