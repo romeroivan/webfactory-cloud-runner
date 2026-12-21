@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      scheduler_source:
+        description: "Internal trigger source for the autonomous cloud loop."
+        required: false
+        type: string
+        default: manual
 
 permissions:
   contents: read
@@ -53,6 +59,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
           WEBFACTORY_PRIVATE_REPOSITORY: romeroivan/webfactory-private
+          WEBFACTORY_TRIGGER_SOURCE: ${{ github.event.inputs.scheduler_source || github.event_name }}
           WEBFACTORY_STATE_RELEASE_TAG: webfactory-state-bootstrap-20261221
           GOOGLE_SEARCH_CONSOLE_CLIENT_ID: ${{ secrets.GOOGLE_SEARCH_CONSOLE_CLIENT_ID }}
           GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET: ${{ secrets.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET }}
