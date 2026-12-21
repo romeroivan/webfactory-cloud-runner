@@ -54,4 +54,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
           WEBFACTORY_PRIVATE_REPOSITORY: romeroivan/webfactory-private
           WEBFACTORY_STATE_RELEASE_TAG: webfactory-state-bootstrap-20261221
+          GOOGLE_SEARCH_CONSOLE_CLIENT_ID: ${{ secrets.GOOGLE_SEARCH_CONSOLE_CLIENT_ID }}
+          GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET: ${{ secrets.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET }}
+          GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_SEARCH_CONSOLE_REFRESH_TOKEN }}
         run: python cloud_cycle_runner.py --run
