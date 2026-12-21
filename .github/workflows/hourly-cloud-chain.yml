@@ -77,5 +77,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/hourly-cloud-chain.yml/dispatches" --input - <<'JSON'
-          {"ref":"main","inputs":{"bootstrap":false,"interval_minutes":60}}
+          {"ref":"main","inputs":{"bootstrap":"false","interval_minutes":"60"}}
           JSON
