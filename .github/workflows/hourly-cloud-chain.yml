@@ -3,6 +3,11 @@ name: Web Factory continuous cloud scheduler
 on:
   schedule:
     - cron: "*/15 * * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/hourly-cloud-chain.yml"
   workflow_dispatch:
     inputs:
       bootstrap:
