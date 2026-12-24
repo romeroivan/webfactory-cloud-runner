@@ -2,7 +2,7 @@ name: Web Factory continuous cloud scheduler
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
   push:
     branches:
       - main
@@ -16,10 +16,10 @@ on:
         type: boolean
         default: true
       interval_minutes:
-        description: "Compatibility input for older scheduler dispatches; the self-watchdog uses 15 minutes."
+        description: "Compatibility input for scheduler dispatches; the self-watchdog checks every 5 minutes."
         required: false
         type: number
-        default: 15
+        default: 5
 
 permissions:
   actions: write
@@ -74,12 +74,12 @@ jobs:
             echo "A production cycle was started recently (${age}s ago); skipping duplicate dispatch."
           fi
 
-      - name: Keep the 15-minute cloud watchdog alive
+      - name: Keep the 5-minute cloud watchdog alive
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sleep 840
+          sleep 240
           gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/hourly-cloud-chain.yml/dispatches" --input - <<'JSON'
-          {"ref":"main","inputs":{"bootstrap":"false","interval_minutes":"15"}}
+          {"ref":"main","inputs":{"bootstrap":"false","interval_minutes":"5"}}
           JSON
