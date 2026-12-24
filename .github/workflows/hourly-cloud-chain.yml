@@ -1,18 +1,9 @@
-name: Web Factory hourly cloud chain
+name: Web Factory continuous cloud scheduler
 
 on:
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
-    inputs:
-      bootstrap:
-        description: "Start one production cycle immediately before the hourly loop."
-        required: false
-        type: boolean
-        default: true
-      interval_minutes:
-        description: "Minutes between checks (2-60; self-continuation resets to 60)."
-        required: false
-        type: number
-        default: 60
 
 permissions:
   actions: write
@@ -23,63 +14,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  chain:
+  scheduler:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 10
     steps:
-      - name: Bootstrap production cycle
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BOOTSTRAP: ${{ inputs.bootstrap }}
-        run: |
-          if [ "$BOOTSTRAP" = "true" ]; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<'JSON'
-          {"ref":"main","inputs":{"scheduler_source":"self_scheduler"}}
-          JSON
-          else
-            echo "Hourly chain continuation; no immediate bootstrap cycle."
-          fi
-
-      - name: Wait for the next cycle window
-        env:
-          GH_TOKEN: ${{ github.token }}
-          INTERVAL_MINUTES: ${{ inputs.interval_minutes }}
-        run: |
-          if ! [[ "$INTERVAL_MINUTES" =~ ^[0-9]+$ ]] || [ "$INTERVAL_MINUTES" -lt 2 ] || [ "$INTERVAL_MINUTES" -gt 60 ]; then
-            echo "Invalid interval; expected 2-60 minutes."
-            exit 1
-          fi
-          sleep "$((INTERVAL_MINUTES * 60))"
-
-      - name: Dispatch production cycle if no recent run exists
+      - name: Dispatch one production cycle when the previous one is finished
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          runs_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=100")
-          active_runs=$(printf '%s' "$runs_json" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length')
-          last_run=$(printf '%s' "$runs_json" | jq -r '.workflow_runs[0].created_at // empty')
-          now=$(date -u +%s)
+          set -euo pipefail
+          runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=100")"
+          active_runs="$(printf '%s' "$runs_json" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length')"
+          last_run="$(printf '%s' "$runs_json" | jq -r '.workflow_runs[0].created_at // empty')"
+          now="$(date -u +%s)"
           if [ -n "$last_run" ]; then
-            last_epoch=$(date -u -d "$last_run" +%s)
+            last_epoch="$(date -u -d "$last_run" +%s)"
             age=$((now - last_epoch))
           else
             age=999999
           fi
           if [ "$active_runs" -gt 0 ]; then
-            echo "A production cycle is already queued or running ($active_runs); skipping duplicate dispatch."
-          elif [ "$age" -ge 3300 ]; then
+            echo "A production cycle is already queued or running ($active_runs); no duplicate dispatch."
+          elif [ "$age" -ge 300 ]; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<'JSON'
           {"ref":"main","inputs":{"scheduler_source":"self_scheduler"}}
           JSON
+            echo "Dispatched one new production cycle."
           else
-            echo "Recent production run exists (${age}s old); skipping duplicate dispatch."
+            echo "A production cycle was started recently (${age}s ago); skipping duplicate dispatch."
           fi
-
-      - name: Continue the hourly chain
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/hourly-cloud-chain.yml/dispatches" --input - <<'JSON'
-          {"ref":"main","inputs":{"bootstrap":"false","interval_minutes":"60"}}
-          JSON
