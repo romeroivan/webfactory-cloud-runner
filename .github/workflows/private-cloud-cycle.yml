@@ -1,10 +1,10 @@
-name: Web Factory private cloud cycle
+name: Web Factory private cloud publish lane
 
 on:
   workflow_dispatch:
     inputs:
       scheduler_source:
-        description: "Internal trigger source for the autonomous cloud loop."
+        description: "Internal trigger source for the autonomous publisher."
         required: false
         type: string
         default: manual
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   production-cycle:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 20
     steps:
       - name: Checkout public runner
         uses: actions/checkout@v4
@@ -41,6 +41,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Restore pinned Chromium cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: webfactory-playwright-1.57.0-ubuntu-24.04
       - name: Install Cloudflare Wrangler
         run: npm install --global wrangler@4.176.0
       - name: Validate required credentials
@@ -51,7 +56,7 @@ jobs:
           test -n "$PRIVATE_REPO_TOKEN"
           test -n "$CLOUDFLARE_API_TOKEN"
           echo "Required secrets are configured."
-      - name: Restore private state, run factory cycle, and persist state
+      - name: Restore state, publish a bounded batch, and persist state
         working-directory: private-factory
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -66,4 +71,4 @@ jobs:
           WEBFACTORY_ADSTERRA_API_TOKEN: ${{ secrets.WEBFACTORY_ADSTERRA_API_TOKEN }}
           WEBFACTORY_CLOUDFLARE_RUM_WRITE_TOKEN: ${{ secrets.WEBFACTORY_CLOUDFLARE_RUM_WRITE_TOKEN }}
           WEBFACTORY_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.WEBFACTORY_CLOUDFLARE_ANALYTICS_TOKEN }}
-        run: python cloud_cycle_runner.py --run
+        run: python cloud_cycle_runner.py --publish
