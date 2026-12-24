@@ -65,7 +65,7 @@ jobs:
             else
               echo "A production cycle is already $active_status (${active_age} seconds old); no duplicate dispatch."
             fi
-          elif [ "$age" -ge 300 ]; then
+          elif [ "$age" -ge 180 ]; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<'JSON'
           {"ref":"main","inputs":{"scheduler_source":"self_scheduler"}}
           JSON
