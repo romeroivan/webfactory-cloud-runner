@@ -55,7 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          last_run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          runs_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=100")
+          active_runs=$(printf '%s' "$runs_json" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length')
+          last_run=$(printf '%s' "$runs_json" | jq -r '.workflow_runs[0].created_at // empty')
           now=$(date -u +%s)
           if [ -n "$last_run" ]; then
             last_epoch=$(date -u -d "$last_run" +%s)
@@ -63,7 +65,9 @@ jobs:
           else
             age=999999
           fi
-          if [ "$age" -ge 3300 ]; then
+          if [ "$active_runs" -gt 0 ]; then
+            echo "A production cycle is already queued or running ($active_runs); skipping duplicate dispatch."
+          elif [ "$age" -ge 3300 ]; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<'JSON'
           {"ref":"main","inputs":{"scheduler_source":"self_scheduler"}}
           JSON
