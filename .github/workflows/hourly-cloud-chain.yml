@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=100")"
-          active_runs="$(printf '%s' "$runs_json" | jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length')"
+          active_run="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | sort_by(.created_at) | .[0] // empty')"
           last_run="$(printf '%s' "$runs_json" | jq -r '.workflow_runs[0].created_at // empty')"
           now="$(date -u +%s)"
           if [ -n "$last_run" ]; then
@@ -49,8 +49,22 @@ jobs:
           else
             age=999999
           fi
-          if [ "$active_runs" -gt 0 ]; then
-            echo "A production cycle is already queued or running ($active_runs); no duplicate dispatch."
+
+          if [ -n "$active_run" ]; then
+            active_run_id="$(printf '%s' "$active_run" | jq -r '.id')"
+            active_status="$(printf '%s' "$active_run" | jq -r '.status')"
+            active_created="$(printf '%s' "$active_run" | jq -r '.created_at')"
+            active_epoch="$(date -u -d "$active_created" +%s)"
+            active_age=$((now - active_epoch))
+            # The production job has a six-hour hard timeout. Cancel only a run
+            # that has exceeded 5h30, leaving a 30-minute safety margin for
+            # GitHub's timeout and allowing the next watchdog tick to recover.
+            if [ "$active_status" = "in_progress" ] && [ "$active_age" -ge 19800 ]; then
+              echo "Production run $active_run_id is stale (${active_age}s); requesting cancellation so the next watchdog tick can recover."
+              gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$active_run_id/cancel"
+            else
+              echo "A production cycle is already $active_status (${active_age} seconds old); no duplicate dispatch."
+            fi
           elif [ "$age" -ge 300 ]; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<'JSON'
           {"ref":"main","inputs":{"scheduler_source":"self_scheduler"}}
