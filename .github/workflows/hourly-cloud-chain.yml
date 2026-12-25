@@ -56,10 +56,10 @@ jobs:
             active_created="$(printf '%s' "$active_run" | jq -r '.created_at')"
             active_epoch="$(date -u -d "$active_created" +%s)"
             active_age=$((now - active_epoch))
-            # The publisher is now a bounded short lane with a 20-minute job timeout.
-            # Recover a wedged publication run after 15 minutes, leaving five minutes
-            # for GitHub's hard timeout and letting the next watchdog tick dispatch.
-            if [ "$active_status" = "in_progress" ] && [ "$active_age" -ge 900 ]; then
+            # The one-time shared-host presentation migration can rebuild three
+            # large Pages shards; allow up to 60 minutes and recover only after 55.
+            # This keeps normal five-minute watchdog checks from cancelling valid work.
+            if [ "$active_status" = "in_progress" ] && [ "$active_age" -ge 3300 ]; then
               echo "Production run $active_run_id is stale (${active_age}s); requesting cancellation so the next watchdog tick can recover."
               gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$active_run_id/cancel"
             else

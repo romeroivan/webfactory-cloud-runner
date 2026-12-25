@@ -19,7 +19,7 @@ concurrency:
 jobs:
   production-cycle:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - name: Checkout public runner
         uses: actions/checkout@v4
