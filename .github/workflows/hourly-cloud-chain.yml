@@ -83,8 +83,10 @@ jobs:
             cycle_mode="publish"
             # Retry a failed/cancelled full cycle after a 30-minute cooldown;
             # otherwise run a full cycle at least every six hours.
-            if [ "$last_full_attempt_conclusion" != "success" ] && [ "$full_attempt_age" -ge 1800 ]; then
-              cycle_mode="full"
+            if [ "$last_full_attempt_conclusion" != "success" ]; then
+              if [ "$full_attempt_age" -ge 1800 ]; then
+                cycle_mode="full"
+              fi
             elif [ "$full_success_age" -ge 21600 ]; then
               cycle_mode="full"
             fi
