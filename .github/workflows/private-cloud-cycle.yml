@@ -89,16 +89,3 @@ jobs:
             echo "Starting the short build, QA and publication cycle."
             python cloud_cycle_runner.py --publish
           fi
-      - name: Upload compact cycle evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: webfactory-cycle-evidence-${{ github.run_number }}
-          path: |
-            private-factory/reports/work-67-final-objective-audit.md
-            private-factory/progress-tracker/progress.json
-            private-factory/data/autonomy_state.json
-            private-factory/data/cloud_autonomy_state.json
-            private-factory/data/cloud_factory_scheduler_state.json
-          if-no-files-found: warn
-          retention-days: 30
