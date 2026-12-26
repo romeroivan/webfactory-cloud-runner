@@ -66,20 +66,32 @@ jobs:
               echo "A production cycle is already $active_status (${active_age} seconds old); no duplicate dispatch."
             fi
           elif [ "$age" -ge 180 ]; then
-            last_full_run="$(printf '%s' "$runs_json" | jq -r '[.workflow_runs[] | select(.display_title == "Web Factory cycle (full)")] | sort_by(.created_at) | last | .created_at // empty')"
-            full_age=999999
-            if [ -n "$last_full_run" ]; then
-              full_epoch="$(date -u -d "$last_full_run" +%s)"
-              full_age=$((now - full_epoch))
+            last_full_attempt="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.display_title == "Web Factory cycle (full)")] | sort_by(.created_at) | last // {}')"
+            last_full_attempt_at="$(printf '%s' "$last_full_attempt" | jq -r '.created_at // empty')"
+            last_full_attempt_conclusion="$(printf '%s' "$last_full_attempt" | jq -r '.conclusion // empty')"
+            full_attempt_age=999999
+            if [ -n "$last_full_attempt_at" ]; then
+              full_attempt_epoch="$(date -u -d "$last_full_attempt_at" +%s)"
+              full_attempt_age=$((now - full_attempt_epoch))
+            fi
+            last_full_success="$(printf '%s' "$runs_json" | jq -r '[.workflow_runs[] | select(.display_title == "Web Factory cycle (full)" and .status == "completed" and .conclusion == "success")] | sort_by(.created_at) | last | .created_at // empty')"
+            full_success_age=999999
+            if [ -n "$last_full_success" ]; then
+              full_success_epoch="$(date -u -d "$last_full_success" +%s)"
+              full_success_age=$((now - full_success_epoch))
             fi
             cycle_mode="publish"
-            if [ "$full_age" -ge 21600 ]; then
+            # Retry a failed/cancelled full cycle after a 30-minute cooldown;
+            # otherwise run a full cycle at least every six hours.
+            if [ "$last_full_attempt_conclusion" != "success" ] && [ "$full_attempt_age" -ge 1800 ]; then
+              cycle_mode="full"
+            elif [ "$full_success_age" -ge 21600 ]; then
               cycle_mode="full"
             fi
             gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<JSON
           {"ref":"main","inputs":{"scheduler_source":"self_scheduler","cycle_mode":"$cycle_mode"}}
           JSON
-            echo "Dispatched one $cycle_mode cycle (last full cycle age: ${full_age}s)."
+            echo "Dispatched one $cycle_mode cycle (last attempt: ${full_attempt_age}s; last successful full cycle: ${full_success_age}s)."
           else
             echo "A production cycle was started recently (${age}s ago); skipping duplicate dispatch."
           fi
