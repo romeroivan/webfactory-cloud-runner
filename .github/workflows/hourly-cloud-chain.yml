@@ -64,7 +64,9 @@ jobs:
             if [ "$active_status" = "queued" ]; then
               stale_after=900
             elif [[ "$active_title" == *"(publish)"* ]]; then
-              stale_after=1800
+              # Large state snapshots can make a valid publish cycle exceed 30 minutes.
+              # Allow 90 minutes; the archive compaction keeps future cycles shorter.
+              stale_after=5400
             fi
             if [ "$active_age" -ge "$stale_after" ]; then
               echo "Production run $active_run_id ($active_title) is stale (${active_age}s; limit ${stale_after}s); requesting cancellation so the next watchdog tick can recover."
