@@ -81,7 +81,7 @@ jobs:
             echo "### Private factory source pinned"
             echo "- Repository: romeroivan/webfactory-private"
             echo "- Branch resolved: main"
-            echo "- Checked-out commit: ${actual_sha}
+            echo "- Checked-out commit: ${actual_sha}"
           } >> "$GITHUB_STEP_SUMMARY"
           printf 'sha=%s\n' "$actual_sha" >> "$GITHUB_OUTPUT"
           echo "Verified private factory source revision ${actual_sha}."
