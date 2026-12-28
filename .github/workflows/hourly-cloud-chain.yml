@@ -40,10 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=100")"
-          active_run="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.status == "in_progress")] | sort_by(.created_at) | .[0] // empty')"
-          if [ -z "$active_run" ]; then
-            active_run="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.status == "queued")] | sort_by(.created_at) | .[0] // empty')"
-          fi
+          active_run="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "pending")] | sort_by(.created_at) | .[0] // empty')"
+
           last_run="$(printf '%s' "$runs_json" | jq -r '.workflow_runs[0].created_at // empty')"
           now="$(date -u +%s)"
           if [ -n "$last_run" ]; then
