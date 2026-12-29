@@ -16,7 +16,7 @@ on:
         type: boolean
         default: true
       interval_minutes:
-        description: "Compatibility input for scheduler dispatches; the self-watchdog checks every 5 minutes."
+        description: "Compatibility input for manual scheduler dispatches; the scheduled trigger checks every 5 minutes."
         required: false
         type: number
         default: 5
@@ -32,7 +32,7 @@ concurrency:
 jobs:
   scheduler:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
       - name: Dispatch one production cycle when the previous one is finished
         env:
@@ -104,13 +104,3 @@ jobs:
           else
             echo "A production cycle was started recently (${age}s ago); skipping duplicate dispatch."
           fi
-
-      - name: Keep the 5-minute cloud watchdog alive
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sleep 240
-          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/hourly-cloud-chain.yml/dispatches" --input - <<'JSON'
-          {"ref":"main","inputs":{"bootstrap":"false","interval_minutes":"5"}}
-          JSON
