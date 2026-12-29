@@ -5,7 +5,7 @@ This is a small public GitHub Actions runner for a separately maintained private
 - Factory source code and operational state remain in the private `romeroivan/webfactory-private` repository.
 - This repository contains only the generic workflow that checks out the private source and invokes its cloud-cycle entry point.
 - No factory source, generated sites, state archive, API tokens, or credentials are stored here.
-- The workflow runs on a schedule and can also be started manually.
+- The workflow runs every five minutes on GitHub's free public-repository Actions runners and can also be started manually. The private source repository does not schedule production jobs, avoiding private-repository Actions billing limits.
 
 Required Actions secrets (configured by the repository owner):
 

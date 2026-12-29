@@ -3,6 +3,8 @@ name: Web Factory private cloud cycle
 run-name: Web Factory cycle (${{ inputs.cycle_mode || 'publish' }})
 
 on:
+  schedule:
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       scheduler_source:
