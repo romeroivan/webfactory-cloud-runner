@@ -15,6 +15,7 @@ on:
         required: false
         type: choice
         options:
+          - preflight
           - publish
           - full
         default: publish
@@ -44,11 +45,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$PRIVATE_REPO_TOKEN"
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$WEBFACTORY_CLOUDFLARE_ACCOUNT_ID"
-          if ! [[ "$WEBFACTORY_CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
-            echo "Cloudflare account ID is invalid." >&2
-            exit 1
+          if [ "${{ inputs.cycle_mode || 'publish' }}" != "preflight" ]; then
+            test -n "$CLOUDFLARE_API_TOKEN"
+            test -n "$WEBFACTORY_CLOUDFLARE_ACCOUNT_ID"
+            if ! [[ "$WEBFACTORY_CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
+              echo "Cloudflare account ID is invalid." >&2
+              exit 1
+            fi
           fi
           response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 10 --max-time 30 \
             -H "Accept: application/vnd.github+json" \
@@ -128,6 +131,9 @@ jobs:
           if [ "${{ inputs.cycle_mode || 'publish' }}" = "full" ]; then
             echo "Starting the full autonomous research and production cycle."
             python cloud_cycle_runner.py --run
+          elif [ "${{ inputs.cycle_mode || 'publish' }}" = "preflight" ]; then
+            echo "Running the current release preflight only; no publication will start."
+            python cloud_cycle_runner.py --preflight
           else
             echo "Starting the short build, QA and publication cycle."
             python cloud_cycle_runner.py --publish
