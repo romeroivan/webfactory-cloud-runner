@@ -40,10 +40,16 @@ jobs:
         env:
           PRIVATE_REPO_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WEBFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID || vars.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           test -n "$PRIVATE_REPO_TOKEN"
           test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$WEBFACTORY_CLOUDFLARE_ACCOUNT_ID"
+          if ! [[ "$WEBFACTORY_CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
+            echo "Cloudflare account ID is invalid." >&2
+            exit 1
+          fi
           response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 10 --max-time 30 \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${PRIVATE_REPO_TOKEN}" \
@@ -104,6 +110,8 @@ jobs:
         working-directory: private-factory
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WEBFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID || vars.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID }}
+          WEBFACTORY_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.WEBFACTORY_PRIVATE_REPO_TOKEN }}
           WEBFACTORY_PRIVATE_REPOSITORY: romeroivan/webfactory-private
           WEBFACTORY_SOURCE_SHA: ${{ steps.verify_private_source.outputs.sha }}
