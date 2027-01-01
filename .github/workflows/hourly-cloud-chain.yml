@@ -91,7 +91,12 @@ jobs:
             if [ -n "$command_row" ]; then
               command_id="$(printf '%s' "$command_row" | jq -r '.id')"
               requested_command="$(printf '%s' "$command_row" | jq -r '.command')"
-              if [ "$requested_command" = "cancel" ]; then
+              if [ "$requested_command" = "ping" ]; then
+                update_command "$command_id" "processing" "" "Checking the cloud scheduler connection."
+                update_command "$command_id" "completed" "" "Cloud scheduler received and acknowledged the operator-console ping."
+                command_processed=false
+                echo "Operator console ping acknowledged; automatic publication cadence is unchanged."
+              elif [ "$requested_command" = "cancel" ]; then
                 any_active="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "pending")] | sort_by(.created_at) | last // empty')"
                 update_command "$command_id" "processing" "" "Cancellation requested."
                 if [ -n "$any_active" ]; then
