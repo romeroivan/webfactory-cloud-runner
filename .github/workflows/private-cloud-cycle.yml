@@ -141,3 +141,18 @@ jobs:
             echo "Starting the short build, QA and publication cycle."
             python cloud_cycle_runner.py --publish
           fi
+
+      - name: Publish operator console snapshot
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 3
+        working-directory: private-factory
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WEBFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID || vars.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -f factory_operator_snapshot.py ]; then
+            python factory_operator_snapshot.py
+          else
+            echo "Operator snapshot script not present in the pinned private source; publication is unaffected."
+          fi

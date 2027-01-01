@@ -37,8 +37,40 @@ jobs:
       - name: Dispatch one production cycle when the previous one is finished
         env:
           GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID || vars.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: "40d795da-1321-4f5c-be02-bffecc38316a"
         run: |
           set -euo pipefail
+          d1_available=false
+          d1_url="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database/${D1_DATABASE_ID}/query"
+          d1_query() {
+            local sql="$1"
+            local params="${2:-[]}"
+            local body
+            body="$(jq -cn --arg sql "$sql" --argjson params "$params" '{sql:$sql,params:$params}')"
+            curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 1 \
+              "$d1_url" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" --data "$body"
+          }
+          update_command() {
+            local command_id="$1"
+            local status="$2"
+            local run_id="$3"
+            local result="$4"
+            local params
+            params="$(jq -cn --arg status "$status" --arg run_id "$run_id" --arg result "$result" --arg id "$command_id" \
+              '[$status, (if $run_id == "" then null else $run_id end), $result, $id]')"
+            d1_query "UPDATE webfactory_operator_commands SET status=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), run_id=?, result=? WHERE id=?" "$params" >/dev/null
+          }
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            if d1_query "CREATE TABLE IF NOT EXISTS webfactory_operator_commands (id TEXT PRIMARY KEY, command TEXT NOT NULL, payload_json TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL, updated_at TEXT NOT NULL, run_id TEXT, result TEXT)" >/dev/null \
+              && d1_query "CREATE INDEX IF NOT EXISTS idx_wf_operator_commands_status_created ON webfactory_operator_commands(status, created_at)" >/dev/null; then
+              d1_available=true
+            else
+              echo "Operator console queue unavailable; automatic publication will continue."
+            fi
+          fi
           runs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=100")"
           active_run="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select((.status == "in_progress" or .status == "queued" or .status == "pending") and ((.display_title // .name // "") | contains("(publish)")))] | sort_by(.created_at) | .[0] // empty')"
 
@@ -49,6 +81,47 @@ jobs:
             age=$((now - last_epoch))
           else
             age=999999
+          fi
+
+          command_processed=false
+          if [ "$d1_available" = true ]; then
+            d1_query "UPDATE webfactory_operator_commands SET status='queued', updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), result='Recovered after an interrupted scheduler attempt.' WHERE status='processing' AND updated_at < datetime('now','-10 minutes')" >/dev/null || true
+            queued_json="$(d1_query "SELECT id, command, payload_json FROM webfactory_operator_commands WHERE status='queued' ORDER BY created_at LIMIT 1" "[]")"
+            command_row="$(printf '%s' "$queued_json" | jq -c '.result[0].results[0] // empty')"
+            if [ -n "$command_row" ]; then
+              command_id="$(printf '%s' "$command_row" | jq -r '.id')"
+              requested_command="$(printf '%s' "$command_row" | jq -r '.command')"
+              if [ "$requested_command" = "cancel" ]; then
+                any_active="$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.status == "in_progress" or .status == "queued" or .status == "pending")] | sort_by(.created_at) | last // empty')"
+                update_command "$command_id" "processing" "" "Cancellation requested."
+                if [ -n "$any_active" ]; then
+                  target_id="$(printf '%s' "$any_active" | jq -r '.id')"
+                  gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$target_id/cancel"
+                  update_command "$command_id" "completed" "$target_id" "GitHub Actions accepted the cancellation request."
+                else
+                  update_command "$command_id" "completed" "" "No active workflow run was found."
+                fi
+                command_processed=true
+              elif [[ "$requested_command" == "publish" || "$requested_command" == "full" || "$requested_command" == "preflight" ]]; then
+                if [ -z "$active_run" ]; then
+                  update_command "$command_id" "processing" "" "Dispatching to GitHub Actions."
+                  gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/dispatches" --input - <<JSON
+          {"ref":"main","inputs":{"scheduler_source":"operator_console","cycle_mode":"$requested_command"}}
+          JSON
+                  sleep 2
+                  runs_after="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/private-cloud-cycle.yml/runs?per_page=5")"
+                  dispatched_id="$(printf '%s' "$runs_after" | jq -r '.workflow_runs[0].id // empty')"
+                  update_command "$command_id" "dispatched" "$dispatched_id" "GitHub Actions accepted the workflow dispatch."
+                  command_processed=true
+                  echo "Operator command $requested_command dispatched."
+                else
+                  echo "Operator command $requested_command remains queued while a publish run is active."
+                fi
+              else
+                update_command "$command_id" "failed" "" "Unsupported operator command."
+                command_processed=true
+              fi
+            fi
           fi
 
           if [ -n "$active_run" ]; then
@@ -72,6 +145,8 @@ jobs:
             else
               echo "A production cycle is already $active_status (${active_age} seconds old; limit ${stale_after}s); no duplicate dispatch."
             fi
+          elif [ "$command_processed" = true ]; then
+            echo "An operator command was processed; automatic publication remains scheduled for the next watchdog tick."
           elif [ "$age" -ge 180 ]; then
             # The 5-minute publisher is the only automatic production scheduler.
             # Full research cycles remain manual so they cannot block publication cadence.
