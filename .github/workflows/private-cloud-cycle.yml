@@ -110,6 +110,34 @@ jobs:
           key: webfactory-playwright-1.57.0-ubuntu-24.04
       - name: Install Cloudflare Wrangler
         run: npm install --global wrangler@4.176.0
+      - name: Mark operator runtime as active
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WEBFACTORY_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID || vars.WEBFACTORY_CLOUDFLARE_ACCOUNT_ID }}
+          CYCLE_MODE: ${{ inputs.cycle_mode || 'publish' }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          CURRENT_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          status="running"
+          if [ "$CYCLE_MODE" = "publish" ]; then status="publishing"; fi
+          if [ "$CYCLE_MODE" = "preflight" ]; then status="preflight"; fi
+          now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          payload="$(jq -n \
+            --arg status "$status" \
+            --arg heartbeat "$now" \
+            --arg run_id "$CURRENT_RUN_ID" \
+            --argjson attempt "$CURRENT_RUN_ATTEMPT" \
+            '{sql:"UPDATE webfactory_cloud_runtime SET status = ?, last_heartbeat_at = ?, last_cycle_id = ?, last_cycle_status = ?, github_run_id = ?, github_run_attempt = ?, updated_at = ? WHERE runtime_id = ?",params:[$status,$heartbeat,$run_id,"in_progress",$run_id,$attempt,$heartbeat,"webfactory"]}')"
+          curl --fail --silent --show-error --retry 2 --retry-all-errors --connect-timeout 10 --max-time 25 \
+            -X POST "https://api.cloudflare.com/client/v4/accounts/${WEBFACTORY_CLOUDFLARE_ACCOUNT_ID}/d1/database/40d795da-1321-4f5c-be02-bffecc38316a/query" \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data "$payload" >/dev/null
+          echo "Operator runtime marked active: status=${status}, run=${CURRENT_RUN_ID}."
+
       - name: Run selected autonomous cycle and persist state
         id: run_factory
         working-directory: private-factory
