@@ -145,7 +145,7 @@ jobs:
       - name: Publish operator console snapshot
         if: always() && inputs.cycle_mode != 'preflight'
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 8
         working-directory: private-factory
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
